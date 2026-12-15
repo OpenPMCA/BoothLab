@@ -80,7 +80,7 @@ final class Booth {
     int arrived;
     private long arrivedAt = -10000;
 
-    private float scroll = 1, tabX, layoutX;
+    private float scroll = 1, tabX, tabW, layoutX;
     private long drawnAt;
     private final Ink ink = new Ink();
     private final Painter painter = new Painter();
@@ -439,9 +439,14 @@ final class Booth {
             ink.outline(c, -tw / 2 + 6, -th / 2 + 6, tw / 2 - 6, th / 2 - 6, 20, Ink.alpha(PINK, 0.25f + 0.5f * near), 3);
             int colour = Ink.mix(0xffe3a9bd, PINK, near);
             if (it.kind == MAKE) {
-                ink.round(c, -6, -40, 6, 40, 6, colour);
-                ink.round(c, -40, -6, 40, 6, 6, colour);
-                Sticker.sparkle(ink, c, 46, -54, 12, 0xffffc93c);
+                c.save();
+                c.translate(-6, 6);
+                c.scale(0.9f, 0.9f);
+                Sticker.die(ink, c, Sticker.MOCHI, Sticker.CREAM, Ink.mix(0xfffbe0ea, PAPER, near));
+                c.restore();
+                ink.dot(c, 44, -46, 17, colour);
+                ink.round(c, 36, -48, 52, -44, 2, PAPER);
+                ink.round(c, 42, -54, 46, -38, 2, PAPER);
             } else if (it.kind == WIFI_TILE) {
                 for (int i = 3; i >= 1; i--) {
                     ink.rect.set(-i * 20, -i * 20 + 20, i * 20, i * 20 + 20);
@@ -456,7 +461,7 @@ final class Booth {
                     ink.fill(c, -40, -30, 40, 18, i == 0 ? 0xff9cc7ee : 0xffe7c3d0);
                     c.restore();
                 }
-                Sticker.heart(ink, c, PINK);
+                Sticker.heart(ink, c, Sticker.PINK);
             }
         }
         c.restore();
@@ -529,12 +534,25 @@ final class Booth {
         // the panel
         float l0 = width - panel - 12, t0 = 16;
         ink.round(c, l0, t0, width - 12, H - 16, 24, PAPER);
-        float tw = (panel - 20) / TABS.length;
-        tabX = Ink.follow(tabX == 0 ? l0 + 10 : tabX, l0 + 10 + tab * tw, dt, 60);
-        moving |= tabX != l0 + 10 + tab * tw;
-        ink.round(c, tabX, t0 + 10, tabX + tw, t0 + 44, 17, PINK);
-        for (int i = 0; i < TABS.length; i++)
-            ink.text(c, TABS[i], l0 + 10 + tw * i + tw / 2, t0 + 32, 13, i == tab ? PAPER : MAUVE, Paint.Align.CENTER, Ink.BOLD);
+        // each tab as wide as its word, the spare room shared out
+        float words = 0;
+        for (String t : TABS) words += ink.width(t, 13, Ink.BOLD);
+        float pad = (panel - 20 - words) / TABS.length, at = l0 + 10, wantX = at, wantW = 0;
+        for (int i = 0; i < TABS.length; i++) {
+            float w = ink.width(TABS[i], 13, Ink.BOLD) + pad;
+            if (i == tab) { wantX = at; wantW = w; }
+            at += w;
+        }
+        tabX = Ink.follow(tabX == 0 ? wantX : tabX, wantX, dt, 60);
+        tabW = Ink.follow(tabW == 0 ? wantW : tabW, wantW, dt, 60);
+        moving |= tabX != wantX || tabW != wantW;
+        ink.round(c, tabX, t0 + 10, tabX + tabW, t0 + 44, 17, PINK);
+        at = l0 + 10;
+        for (int i = 0; i < TABS.length; i++) {
+            float w = ink.width(TABS[i], 13, Ink.BOLD) + pad;
+            ink.text(c, TABS[i], at + w / 2, t0 + 32, 13, i == tab ? PAPER : MAUVE, Paint.Align.CENTER, Ink.BOLD);
+            at += w;
+        }
         float a = placing != null ? 0.35f : 1;
         int n = rows(), visible = 8, first = Math.max(0, Math.min(n - visible, row - visible / 2));
         for (int i = first; i < Math.min(n, first + visible); i++) {
@@ -554,7 +572,7 @@ final class Booth {
                 c.save();
                 c.translate(tx + 12, y + 21);
                 c.scale(0.22f, 0.22f);
-                Sticker.draw(ink, c, type, placedRow ? MAUVE : Sticker.COLOURS[Sticker.FIRST[type]]);
+                Sticker.draw(ink, c, type, placedRow ? editing.stickers.get(editing.stickers.size() - 1).colour : Sticker.FIRST[type], false);
                 c.restore();
                 tx += 36;
             }

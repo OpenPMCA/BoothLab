@@ -59,7 +59,8 @@ public class Canvas {
     }
     private void shape(java.awt.Shape s, Paint p) {
         paint(p);
-        if (p.style == Paint.Style.STROKE) g.draw(s); else g.fill(s);
+        if (p.style != Paint.Style.STROKE) g.fill(s);
+        if (p.style != Paint.Style.FILL) g.draw(s);
     }
     public void drawRect(float l, float t, float r, float b, Paint p) {
         if (r > l && b > t) shape(new Rectangle2D.Float(l, t, r - l, b - t), p);
@@ -85,7 +86,10 @@ public class Canvas {
         g.setFont(p.font());
         float w = p.measureText(s);
         float dx = p.align == Paint.Align.CENTER ? -w / 2 : p.align == Paint.Align.RIGHT ? -w : 0;
-        g.drawString(s, x + dx, y);
+        if (p.style == Paint.Style.FILL) { g.drawString(s, x + dx, y); return; }
+        java.awt.Shape outline = new java.awt.font.TextLayout(s, p.font(), g.getFontRenderContext())
+                .getOutline(AffineTransform.getTranslateInstance(x + dx, y));
+        shape(outline, p);
     }
     public void drawBitmap(Bitmap b, Rect src, RectF dst, Paint p) {
         AffineTransform at = new AffineTransform();

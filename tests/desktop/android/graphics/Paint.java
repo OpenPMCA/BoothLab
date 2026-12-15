@@ -2,7 +2,8 @@ package android.graphics;
 
 public class Paint {
     public static final int ANTI_ALIAS_FLAG = 1, FILTER_BITMAP_FLAG = 2;
-    public enum Style { FILL, STROKE }
+    public enum Style { FILL, STROKE, FILL_AND_STROKE }
+    public enum Join { MITER, ROUND, BEVEL }
     public enum Align { LEFT, CENTER, RIGHT }
     public enum Cap { BUTT, ROUND, SQUARE }
     int colour = 0xff000000;
@@ -18,6 +19,7 @@ public class Paint {
     public void setStyle(Style s) { style = s; }
     public void setStrokeWidth(float w) { stroke = w; }
     public void setStrokeCap(Cap c) { cap = c; }
+    public void setStrokeJoin(Join j) {}
     public void setTextSize(float s) { size = s; }
     public void setTextAlign(Align a) { align = a; }
     public void setTypeface(Typeface t) { face = t; }

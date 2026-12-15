@@ -2,16 +2,21 @@
 
 A photo booth for Sony cameras with PlayMemories Camera Apps (PMCA). Pick a frame, strike a pose through the countdown, and the camera makes a print: a single photo, a four-photo strip or a 2×2 grid. Decorate your own frames on the camera, or bring them from a computer. Installs with [Sony Open PMCA](https://github.com/OpenPMCA/Sony-Open-PMCA).
 
-Package `org.openpmca.boothlab` · version 0.1.0 · Android API 10.
+Package `org.openpmca.boothlab` · version 0.2.0 · Android API 10.
 
 ![Shelf](docs/shelf.png)
 ![Strip](docs/strip.png)
 
 ## Frames
 
-Ten come with the app: Classic, Bubblegum, Film Strip, Confetti, Neon Night, Kawaii Clouds, Retro 70s, Starry, Party and Gold. They are drawn at the print's own size, so they stay sharp.
+Ten come with the app, each composed for the print rather than scattered with clip art: Classic, Mochi Picnic, Strawberry Milk, Film Strip, Neon Night, Sleepy Clouds, Piyo Garden, Retro 70s, Tako Party and Gold. Photos sit on white mats or under washi tape, and on the cute frames BoothLab's characters sit on the caption band, leaning on the last photo. Everything is drawn at the print's own size, so it stays sharp.
 
-**Make your own** on the camera: start from any theme, add up to 16 stickers (heart, star, sparkle, flower, bow, crown, smile, cloud, bolt, note, cat ears, shades), move, size, turn and recolour them, and choose a caption. Your frames sit on the shelf with the others, to shoot, edit or delete.
+![Mochi Picnic](docs/print-mochi.png)
+![Tako Party](docs/print-party.png)
+
+The characters are BoothLab's own, drawn for it: Mochi the rice-cake bunny, Kuma the bear cub, Tama the patched cat, Piyo the chick and Tako the octopus. Characters from films, anime or shows are not included, as they belong to their owners; to shoot with one, draw or bring your own frame (below).
+
+**Make your own** on the camera: start from any frame, add up to 16 stickers, move, size, turn and recolour them, and choose a caption. Stickers are the five characters, strawberries, cherries, a bow, a daisy, a heart, a star, a sparkle, two speech bubbles and washi tape, each with a white die-cut edge and a soft shadow like a real sticker sheet. Your frames sit on the shelf with the others, to shoot, edit or delete.
 
 ![Decorate](docs/decorate.png)
 
@@ -64,7 +69,7 @@ Frames that do not match a layout's shape are refused. The upload page only runs
 python3 build.py
 ```
 
-Set the camera to **USB Connection → MTP**, open **Applications** in Sony Open PMCA, choose `build/boothlab-0.1.0.apk` and install. Or install BoothLab from the OpenPMCA section of the app list.
+Set the camera to **USB Connection → MTP**, open **Applications** in Sony Open PMCA, choose `build/boothlab-0.2.0.apk` and install. Or install BoothLab from the OpenPMCA section of the app list.
 
 ## Develop
 

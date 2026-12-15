@@ -52,7 +52,7 @@ public class BoothLabTest {
         Design d = new Design(1);
         d.theme = 4;
         d.caption = 2;
-        Design.Placed p = d.add(Sticker.CROWN);
+        Design.Placed p = d.add(Sticker.KUMA);
         p.x = 0.25f; p.y = 0.75f; p.size = 0.2f; p.angle = 30; p.colour = 3;
         d.add(Sticker.HEART);
         Design back = Design.load(d.save());
@@ -68,6 +68,12 @@ public class BoothLabTest {
         none.caption = Design.NONE;
         check(none.captionText("x").isEmpty(), "no caption");
         check(Sticker.FIRST.length == Sticker.NAMES.length, "every sticker has a first colour");
+        check(Theme.indexOf("bubblegum") == Theme.indexOf("strawberry") && Theme.indexOf("starry") >= 0, "0.1.0 frames still load");
+        check(Theme.indexOf("nope") == -1, "unknown themes");
+        for (Layout l : Layout.ALL) {
+            float[] s = Theme.seats(l);
+            check(s[0] - s[3] / 2 >= -1 && s[1] + s[3] / 2 <= l.w + 1 && s[2] + s[3] * 0.5f <= l.h + 1, l.id + " characters sit on the print");
+        }
     }
 
     private static byte[] png(int w, int h) {

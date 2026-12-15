@@ -77,7 +77,8 @@ public class Shots {
         b.width = W;
         b.date = "15 Dec 2026";
         long t = 5000;
-        String[] names = {"classic", "bubblegum", "film", "confetti", "neon", "clouds", "retro", "starry", "party", "gold"};
+        String[] names = new String[Theme.ALL.length];
+        for (int i = 0; i < names.length; i++) names[i] = Theme.ALL[i].id;
         for (int i = 0; i < names.length; i++) {
             b.selected = i + 1;
             settle(b, t);
@@ -99,14 +100,14 @@ public class Shots {
         save(b, null, t, new File(dir, "home-make.png"));
         b.enter(t);
         b.row = 1; b.enter(t);
-        b.tab = 1; b.row = Sticker.HEART; b.enter(t + 100);
+        b.tab = 1; b.row = Sticker.MOCHI; b.enter(t + 100);
         b.step(-1, t); b.step(-1, t); b.up(t); b.up(t); b.up(t); b.up(t); b.up(t); b.up(t);
         b.dial(1, false, t); b.dial(1, true, t);
         b.back(t);
-        b.row = 1 + Sticker.CROWN; b.enter(t + 200);
+        b.row = 1 + Sticker.STRAWBERRY; b.enter(t + 200);
         b.step(1, t); b.step(1, t); b.step(1, t); b.up(t); b.up(t); b.up(t); b.up(t); b.up(t); b.up(t); b.up(t);
         b.back(t);
-        b.row = 1 + Sticker.SPARKLE; b.enter(t + 300);
+        b.row = 1 + Sticker.CUTE; b.enter(t + 300);
         save(b, null, t + 900, new File(dir, "decorate-placing.png"));
         b.back(t + 1000);
         b.tab = 2; b.row = 0; b.enter(t + 1000);
@@ -128,7 +129,8 @@ public class Shots {
         save(b, live, t + 9100, new File(dir, "flash.png"));
         t += 20000;
         b.down(t);
-        b.selected = 4;
+        b.down(t);
+        b.selected = 1 + Theme.indexOf("party");
         b.enter(t);
         for (int i = 0; i < 4; i++) b.shot(t + i * 4000);
         b.developed = composite(b, live);
@@ -154,6 +156,16 @@ public class Shots {
         b.frameArrived("stars.png", d + 9000);
         save(b, null, d + 9250, new File(dir, "wifi.png"));
 
+        for (Theme th : Theme.ALL)
+            for (Layout l : Layout.ALL) {
+                BufferedImage pr = new BufferedImage(l.w / 2, l.h / 2, BufferedImage.TYPE_INT_RGB);
+                Graphics2D pg = pr.createGraphics();
+                Canvas pc = new Canvas(pg);
+                pc.scale(0.5f, 0.5f);
+                new Painter().paint(pc, l, th, null, null, null, "15 Dec 2026", -1);
+                pg.dispose();
+                ImageIO.write(pr, "png", new File(dir, "print-" + th.id + "-" + l.id + ".png"));
+            }
         for (Layout l : Layout.ALL) {
             BufferedImage tpl = new BufferedImage(l.w, l.h, BufferedImage.TYPE_INT_ARGB);
             Graphics2D tg = tpl.createGraphics();
@@ -175,7 +187,7 @@ public class Shots {
         for (int k = 0; k < 3; k++) ink.fill(c, 17, 8 + k * 11, 31, 17 + k * 11, new int[]{0xff9cc7ee, 0xfff6c3a6, 0xffbfa8e8}[k]);
         c.translate(36, 36);
         c.scale(0.14f, 0.14f);
-        Sticker.heart(ink, c, 0xffffc93c);
+        Sticker.heart(ink, c, Sticker.BUTTER);
         g.dispose();
         ImageIO.write(i, "png", icon);
     }

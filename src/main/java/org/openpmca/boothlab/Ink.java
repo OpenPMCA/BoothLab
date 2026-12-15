@@ -17,9 +17,19 @@ final class Ink {
     final RectF rect = new RectF();
     private final Rect src = new Rect();
     final Path path = new Path();
+    /** while not 0, everything is drawn in this colour and grown by cutWidth: a sticker's die-cut edge */
+    int cut;
+    float cutWidth;
 
     Paint solid(int colour) {
         paint.setShader(null);
+        if (cut != 0) {
+            paint.setStyle(Paint.Style.FILL_AND_STROKE);
+            paint.setStrokeWidth(cutWidth);
+            paint.setStrokeJoin(Paint.Join.ROUND);
+            paint.setColor(cut);
+            return paint;
+        }
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(colour);
         return paint;
@@ -28,10 +38,25 @@ final class Ink {
     Paint line(int colour, float width) {
         paint.setShader(null);
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(width);
+        paint.setStrokeWidth(width + (cut != 0 ? cutWidth : 0));
         paint.setStrokeCap(Paint.Cap.ROUND);
-        paint.setColor(colour);
+        paint.setStrokeJoin(Paint.Join.ROUND);
+        paint.setColor(cut != 0 ? cut : colour);
         return paint;
+    }
+
+    /** text with a thick outline of its own, like a sticker's lettering */
+    void lettering(Canvas c, String s, float x, float y, float size, int colour, int edge, float edgeWidth, Paint.Align align, Typeface face) {
+        paint.setShader(null);
+        paint.setTextSize(size);
+        paint.setTextAlign(align);
+        paint.setTypeface(face);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(edgeWidth);
+        paint.setStrokeJoin(Paint.Join.ROUND);
+        paint.setColor(edge);
+        c.drawText(s, x, y, paint);
+        text(c, s, x, y, size, colour, align, face);
     }
 
     void fill(Canvas c, float l, float t, float r, float b, int colour) { c.drawRect(l, t, r, b, solid(colour)); }

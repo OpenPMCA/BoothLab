@@ -42,14 +42,10 @@ final class Painter {
     void finish(Canvas c, Layout l, Theme theme, Design design, Bitmap picture, String caption) {
         if (picture != null) { ink.blit(c, picture, 0, 0, l.w, l.h); return; }
         Theme t = design != null ? Theme.ALL[design.theme] : theme;
-        if (t != null) t.front(ink, c, l);
-        if (design != null) for (Design.Placed p : design.stickers) sticker(c, l, p);
-        if (caption != null && caption.length() > 0) {
-            float[] b = l.caption;
-            float size = Math.min((b[3] - b[1]) * 0.36f, (b[2] - b[0]) * 0.8f / Math.max(4, caption.length()) * 1.8f);
-            ink.text(c, caption, (b[0] + b[2]) / 2, (b[1] + b[3]) / 2 + size * 0.36f, size,
-                    t != null ? t.ink : 0xff2b2b2b, Paint.Align.CENTER, t != null ? t.face : Ink.BOLD);
-        }
+        if (t == null) return;
+        t.front(ink, c, l);
+        if (design != null) for (Design.Placed p : design.stickers) sticker(c, l, t, p);
+        t.caption(ink, c, l, caption, t.seated());
     }
 
     /** a starting point for frames made on a computer: paper with see-through holes and the caption band marked */
@@ -76,22 +72,25 @@ final class Painter {
         ink.path.close();
     }
 
-    void sticker(Canvas c, Layout l, Design.Placed p) {
-        Theme.decorate(ink, c, p.type, p.x * l.w, p.y * l.h, p.size * l.w, p.angle, Sticker.COLOURS[p.colour]);
+    void sticker(Canvas c, Layout l, Theme t, Design.Placed p) {
+        Theme.decorate(ink, c, p.type, p.x * l.w, p.y * l.h, p.size * l.w, p.angle, p.colour, t.paper);
     }
 
-    /** a photo yet to be taken: a soft scene with someone in it, or an empty hole while shooting */
+    /** a photo yet to be taken: one of the characters posing on a soft backdrop */
     private void standIn(Canvas c, float[] h, int i, boolean next) {
-        int[] skies = {0xff9cc7ee, 0xfff6c3a6, 0xffbfa8e8, 0xff9fe0c8};
+        int[] backs = {0xffbfe0ff, 0xffffd6df, 0xffe2d6ff, 0xffd2f2df};
+        int[] who = {Sticker.MOCHI, Sticker.KUMA, Sticker.TAMA, Sticker.PIYO};
+        int[] colours = {Sticker.CREAM, Sticker.CARAMEL, Sticker.CREAM, Sticker.BUTTER};
         float w = h[2] - h[0], ht = h[3] - h[1];
-        ink.fill(c, h[0], h[1], h[2], h[3], skies[i % skies.length]);
-        ink.fill(c, h[0], h[1] + ht * 0.72f, h[2], h[3], Ink.mix(skies[i % skies.length], 0xff2e4a3a, 0.45f));
+        int back = backs[i % backs.length];
+        ink.fill(c, h[0], h[1], h[2], h[3], back);
+        ink.fill(c, h[0], h[1] + ht * 0.74f, h[2], h[3], Ink.mix(back, 0xffffffff, 0.45f));
         c.save();
         c.clipRect(h[0], h[1], h[2], h[3]);
-        float cx = h[0] + w * (0.5f + ((i % 3) - 1) * 0.12f), cy = h[1] + ht * 0.42f;
-        ink.dot(c, cx, cy, ht * 0.13f, 0xff4a3a33);
-        ink.rect.set(cx - ht * 0.26f, cy + ht * 0.16f, cx + ht * 0.26f, cy + ht * 0.86f);
-        c.drawOval(ink.rect, ink.solid(0xffef6f5c));
+        c.translate(h[0] + w * (0.5f + ((i % 3) - 1) * 0.1f), h[1] + ht * 0.56f);
+        float s = ht * 0.62f / 100;
+        c.scale(s, s);
+        Sticker.character(ink, c, who[i % who.length], colours[i % who.length], true, false);
         c.restore();
         if (next) ink.outline(c, h[0], h[1], h[2], h[3], 0, 0xffffffff, w * 0.012f);
     }
