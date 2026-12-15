@@ -34,7 +34,8 @@ public class BoothLabTest {
             for (int i = 0; i < l.holes.length; i++) {
                 float[] h = l.holes[i];
                 check(h[0] >= 0 && h[1] >= 0 && h[2] <= l.w && h[3] <= l.h, l.id + " hole inside the print");
-                check(Math.abs((h[2] - h[0]) / (h[3] - h[1]) - 1.5f) < 0.01f, l.id + " holes are 3:2 like the photos");
+                float shape = (h[2] - h[0]) / (h[3] - h[1]);
+                check(Math.abs(shape - 1.5f) < 0.01f || (l.id.equals("polaroid") && shape == 1), l.id + " holes are 3:2 like the photos");
                 check(h[3] <= l.caption[1] + 0.5f, l.id + " caption below the photos");
                 for (int j = 0; j < i; j++) {
                     float[] o = l.holes[j];
@@ -42,10 +43,13 @@ public class BoothLabTest {
                 }
             }
         }
-        Layout single = Layout.ALL[0], strip = Layout.ALL[1], grid = Layout.ALL[2];
+        Layout single = Layout.ALL[Layout.indexOf("single")], strip = Layout.ALL[Layout.indexOf("strip")], grid = Layout.ALL[Layout.indexOf("grid")];
         check(Layout.fits(single, 1500, 1000) && Layout.fits(single, 3000, 2000) && Layout.fits(grid, 1500, 1000), "3:2 fits single and grid");
         check(Layout.fits(strip, 500, 1500) && !Layout.fits(strip, 1500, 1000), "1:3 fits the strip only");
         check(!Layout.fits(single, 1000, 1000) && !Layout.fits(single, 0, 0), "square fits nothing");
+        for (Layout a : Layout.ALL)
+            for (Layout o : Layout.ALL)
+                if (a != o && !(a.aspect() == 1.5f && o.aspect() == 1.5f)) check(!Layout.fits(o, a.w, a.h), a.id + " frames fit " + o.id);
     }
 
     private static void designs() {
@@ -67,7 +71,6 @@ public class BoothLabTest {
         Design none = new Design(0);
         none.caption = Design.NONE;
         check(none.captionText("x").isEmpty(), "no caption");
-        check(Sticker.FIRST.length == Sticker.NAMES.length, "every sticker has a first colour");
         check(Theme.indexOf("bubblegum") == Theme.indexOf("strawberry") && Theme.indexOf("starry") >= 0, "0.1.0 frames still load");
         check(Theme.indexOf("nope") == -1, "unknown themes");
         for (Layout l : Layout.ALL) {
@@ -147,24 +150,82 @@ public class BoothLabTest {
         }
     }
 
+    private static int order(int sticker) {
+        for (int i = 0; i < Sticker.ORDER.length; i++) if (Sticker.ORDER[i] == sticker) return i;
+        throw new AssertionError("not listed " + sticker);
+    }
+
+    private static void themes() {
+        Graphics2D g = new BufferedImage(200, 200, BufferedImage.TYPE_INT_RGB).createGraphics();
+        Canvas c = new Canvas(g);
+        java.util.Set<String> ids = new java.util.HashSet<String>();
+        int listed = 0;
+        for (int k = 0; k < Theme.COLLECTIONS.length; k++) {
+            check(Theme.in(k).length >= 4, Theme.COLLECTIONS[k] + " has frames");
+            listed += Theme.in(k).length;
+        }
+        check(listed == Theme.ALL.length, "every frame is in a collection");
+        for (Theme t : Theme.ALL) {
+            check(ids.add(t.id), "duplicate " + t.id);
+            for (float[] s : t.clusters) check(s[1] >= 0 && s[1] < Sticker.NAMES.length && s[2] < Sticker.COLOURS.length, t.id + " sticker");
+            if (t.seat != null) check(t.seat[0] < Sticker.STRAWBERRY, t.id + " a character sits first");
+            for (Layout l : Layout.ALL) {
+                c.save();
+                c.scale(0.1f, 0.1f);
+                new Painter().paint(c, l, t, null, null, null, "1 Jan 2027", -1);
+                c.restore();
+            }
+        }
+        java.util.Set<Integer> order = new java.util.HashSet<Integer>();
+        for (int i : Sticker.ORDER) order.add(i);
+        check(order.size() == Sticker.NAMES.length && Sticker.ORDER.length == Sticker.NAMES.length, "the decorator lists every sticker once");
+        check(Sticker.FIRST.length == Sticker.NAMES.length, "every sticker has a first colour");
+        g.dispose();
+    }
+
     private static void screens() {
+        themes();
         Graphics2D g = new BufferedImage(854, Booth.H, BufferedImage.TYPE_INT_RGB).createGraphics();
         Canvas c = new Canvas(g);
         Booth b = new Booth();
         b.date = "1 Jan 2027";
         long t = 1000;
-        int themes = Theme.ALL.length;
-        check(b.items().size() == themes + 3, "prints, themes, make, wifi");
-        for (int i = 0; i < b.items().size() + 2; i++) { b.right(t); for (int k = 0; k < 5; k++) b.draw(c, t += 16); }
-        check(b.focused().kind == Booth.WIFI_TILE, "wifi is last");
-        b.down(t);
-        check(b.layout == 1, "down: next layout");
-        b.up(t); b.up(t);
-        check(b.layout == 2, "layouts wrap");
-        b.down(t);
-        b.selected = 1;
+        check(b.collection == Theme.CUTE && b.items().size() == Theme.in(Theme.CUTE).length, "starts on the cute frames");
+        b.up(t);
+        check(b.focus == Booth.TABS_ROW, "up: the collections");
+        b.right(t);
+        check(b.collection == Theme.COOL && Theme.ALL[b.focused().index].collection == Theme.COOL, "right: the next collection");
+        b.left(t); b.left(t);
+        check(b.collection == Booth.MINE, "collections wrap round to mine");
+        java.util.List<Booth.Item> mine = b.items();
+        check(mine.get(0).kind == Booth.MAKE && mine.get(mine.size() - 1).kind == Booth.PRINTS_TILE, "mine: make first, prints last");
+        b.right(t);
+        b.down(t); b.down(t); b.down(t);
+        check(b.focus == Booth.LAYOUTS_ROW, "down twice: the layouts");
+        for (int i = 0; i < Layout.ALL.length; i++) b.right(t);
+        check(b.layout == 0, "layouts wrap");
+        b.left(t);
+        check(b.layout == Layout.ALL.length - 1, "left from the first");
+        b.right(t);
         b.enter(t);
-        check(b.screen == Booth.SHOOT && !b.wantShutter, "a theme starts shooting");
+        check(b.focus == Booth.FRAMES_ROW && b.screen == Booth.HOME, "centre goes back to the frames");
+        for (int i = 0; i < 10; i++) { b.right(t); for (int k = 0; k < 4; k++) b.draw(c, t += 16); }
+        check(b.selected == b.items().size() - 1, "the frames stop at the last");
+        b.collection(Theme.CLASSIC);
+        b.collection(Theme.CUTE);
+        check(b.selected == b.items().size() - 1, "a collection remembers its frame");
+        for (int k = 0; k <= Booth.MINE; k++) {
+            b.collection(k);
+            for (int l = 0; l < Layout.ALL.length; l++) {
+                b.layout = l;
+                for (int f = 0; f < 3; f++) b.draw(c, t += 40);
+            }
+        }
+        b.collection(Theme.CUTE);
+        b.layout = 0;
+        b.selected = 0;
+        b.enter(t);
+        check(b.screen == Booth.SHOOT && !b.wantShutter, "a frame starts shooting");
         t += 5000;
         b.tick(t);
         check(b.wantShutter, "the countdown asks for the shutter");
@@ -173,23 +234,24 @@ public class BoothLabTest {
         check(b.screen == Booth.DEVELOP, "one photo for a single print");
         for (int k = 0; k < 20; k++) b.draw(c, t += 16);
         b.back(t);
-        b.down(t);
-        b.selected = 2;
+        b.layout = Layout.indexOf("six");
         b.enter(t);
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 6; i++) {
             check(b.screen == Booth.SHOOT, "shooting photo " + i);
             t += 6000;
             b.tick(t);
             for (int k = 0; k < 5; k++) b.draw(c, t += 16);
             b.shot(t);
         }
-        check(b.screen == Booth.DEVELOP, "four photos for a strip");
+        check(b.screen == Booth.DEVELOP, "six photos for six");
         b.back(t);
-        b.selected = b.items().size() - 2;
+        b.layout = Layout.indexOf("strip");
+        b.collection(Booth.MINE);
+        b.selected = 0;
         b.enter(t);
-        check(b.screen == Booth.DECORATE && b.editing.layout == 1, "make your own on the strip");
-        b.tab = 1; b.row = Sticker.STAR; b.enter(t);
-        check(b.placing != null && b.editing.stickers.size() == 1, "a sticker to place");
+        check(b.screen == Booth.DECORATE && b.editing.layout == Layout.indexOf("strip"), "make your own on the strip");
+        b.tab = 1; b.row = order(Sticker.STAR); b.enter(t);
+        check(b.placing != null && b.placing.type == Sticker.STAR, "a sticker to place");
         float x = b.placing.x;
         b.right(t);
         check(b.placing.x > x, "arrows move it");
@@ -207,24 +269,26 @@ public class BoothLabTest {
         check(b.placing != null, "move placed picks it up again");
         b.delete(t);
         check(b.editing.stickers.isEmpty(), "delete removes it");
-        b.tab = 1; b.row = Sticker.HEART; b.enter(t); b.back(t);
+        b.tab = 1; b.row = order(Sticker.PUMPKIN); b.enter(t); b.back(t);
+        check(b.editing.stickers.get(0).type == Sticker.PUMPKIN, "the list maps to the sticker");
+        for (int k = 0; k < 10; k++) b.draw(c, t += 16);
         b.tab = 3; b.row = 0; b.enter(t);
         check(b.screen == Booth.HOME && b.designs.size() == 1 && b.designsChanged, "saved to the shelf");
-        check(b.focused().kind == Booth.DESIGN, "and chosen");
+        check(b.collection == Booth.MINE && b.focused().kind == Booth.DESIGN, "and chosen, in mine");
         b.enter(t);
         check(b.sheet && b.sheetRows().length == 3, "my frames get shoot, edit, delete");
         b.down(t); b.enter(t);
         check(b.screen == Booth.DECORATE && b.editingIndex == 0, "edit");
         b.back(t);
-        b.selected = b.items().size() - 3;
+        b.selected = 1;
         b.enter(t); b.down(t); b.down(t); b.enter(t);
         check(b.designs.isEmpty(), "delete");
         b.pictures.add("hearts.png");
-        b.selected = b.items().size() - 3;
-        check(b.focused().kind == Booth.PICTURE, "card frames on the shelf");
+        b.selected = 1;
+        check(b.focused().kind == Booth.PICTURE, "card frames in mine");
         b.enter(t); b.down(t); b.enter(t);
         check("hearts.png".equals(b.deletePicture) && b.pictures.isEmpty(), "card frames can be deleted");
-        b.selected = b.items().size() - 1;
+        b.selected = b.items().size() - 2;
         b.enter(t);
         check(b.screen == Booth.WIFI, "wifi screen");
         b.frameArrived("stars.png", t);

@@ -29,6 +29,10 @@ final class Booth {
 
     /** what the shelf offers */
     static final int PRINTS_TILE = 0, THEME = 1, DESIGN = 2, PICTURE = 3, MAKE = 4, WIFI_TILE = 5;
+    /** the shelf's rows: collections on top, frames in the middle, layouts at the bottom */
+    static final int TABS_ROW = 0, FRAMES_ROW = 1, LAYOUTS_ROW = 2;
+    /** the collection of things that are not built in: your frames, frames from the card, Wi-Fi and prints */
+    static final int MINE = Theme.COLLECTIONS.length;
 
     /** pictures and prints from the card, null while one is still being read */
     interface Card {
@@ -45,7 +49,12 @@ final class Booth {
     int screen = HOME;
     long since;
     int layout;
-    int selected = 1;
+    int collection;
+    /** the frame chosen in the current collection */
+    int selected;
+    /** which row of the shelf the arrows move in */
+    int focus = FRAMES_ROW;
+    private final int[] picked = new int[MINE + 1];
     final List<Design> designs = new ArrayList<Design>();
     /** PNG frames on the card, by name */
     List<String> pictures = new ArrayList<String>();
@@ -80,7 +89,7 @@ final class Booth {
     int arrived;
     private long arrivedAt = -10000;
 
-    private float scroll = 1, tabX, tabW, layoutX;
+    private float scroll, tabX, tabW, shelfX, shelfW, layoutX;
     private long drawnAt;
     private final Ink ink = new Ink();
     private final Painter painter = new Painter();
@@ -90,15 +99,28 @@ final class Booth {
 
     Layout current() { return Layout.ALL[layout]; }
 
+    static String collectionName(int i) { return i == MINE ? "Mine" : Theme.COLLECTIONS[i]; }
+
     List<Item> items() {
         List<Item> out = new ArrayList<Item>();
-        out.add(new Item(PRINTS_TILE, 0, "Prints"));
-        for (int i = 0; i < Theme.ALL.length; i++) out.add(new Item(THEME, i, Theme.ALL[i].name));
+        if (collection < MINE) {
+            for (int i : Theme.in(collection)) out.add(new Item(THEME, i, Theme.ALL[i].name));
+            return out;
+        }
+        out.add(new Item(MAKE, 0, "Make your own"));
         for (int i = 0; i < designs.size(); i++) if (designs.get(i).layout == layout) out.add(new Item(DESIGN, i, "My frame " + (i + 1)));
         for (int i = 0; i < pictures.size(); i++) out.add(new Item(PICTURE, i, pictureName(pictures.get(i))));
-        out.add(new Item(MAKE, 0, "Make your own"));
         out.add(new Item(WIFI_TILE, 0, "Add frames"));
+        out.add(new Item(PRINTS_TILE, 0, "Prints"));
         return out;
+    }
+
+    /** shows a collection, back on the frame last chosen in it */
+    void collection(int to) {
+        picked[collection] = selected;
+        collection = (to + MINE + 1) % (MINE + 1);
+        selected = Math.min(picked[collection], items().size() - 1);
+        scroll = selected;
     }
 
     private static String pictureName(String file) {
@@ -123,7 +145,9 @@ final class Booth {
 
     void step(int by, long now) {
         if (screen == HOME && !sheet) {
-            selected = Math.max(0, Math.min(items().size() - 1, selected + by));
+            if (focus == TABS_ROW) collection(collection + by);
+            else if (focus == LAYOUTS_ROW) changeLayout(by);
+            else selected = Math.max(0, Math.min(items().size() - 1, selected + by));
         } else if (screen == DECORATE) {
             if (placing != null) move(by * 0.012f, 0);
             else { tab = (tab + by + TABS.length) % TABS.length; row = 0; }
@@ -134,14 +158,14 @@ final class Booth {
 
     void up(long now) {
         if (screen == HOME && sheet) sheetRow = Math.max(0, sheetRow - 1);
-        else if (screen == HOME) changeLayout(-1);
+        else if (screen == HOME) focus = Math.max(TABS_ROW, focus - 1);
         else if (screen == DECORATE) { if (placing != null) move(0, -0.012f); else row = Math.max(0, row - 1); }
         else if (screen == PRINTS) step(-columns(), now);
     }
 
     void down(long now) {
         if (screen == HOME && sheet) sheetRow = Math.min(sheetRows().length - 1, sheetRow + 1);
-        else if (screen == HOME) changeLayout(1);
+        else if (screen == HOME) focus = Math.min(LAYOUTS_ROW, focus + 1);
         else if (screen == DECORATE) { if (placing != null) move(0, 0.012f); else row = Math.min(rows() - 1, row + 1); }
         else if (screen == PRINTS) step(columns(), now);
     }
@@ -158,6 +182,8 @@ final class Booth {
             if (turn) placing.angle = (placing.angle + by * 15 + 360) % 360;
             else placing.size = Design.clamp(placing.size * (by > 0 ? 1.12f : 1 / 1.12f), 0.03f, 0.6f);
             placedAt = now;
+        } else if (screen == HOME && !sheet) {
+            selected = Math.max(0, Math.min(items().size() - 1, selected + by));
         } else step(by, now);
     }
 
@@ -171,6 +197,7 @@ final class Booth {
         if (screen == HOME) {
             Item it = focused();
             if (sheet) { act(sheetRows()[sheetRow], it, now); return; }
+            if (focus != FRAMES_ROW) { focus = FRAMES_ROW; return; }
             switch (it.kind) {
                 case PRINTS_TILE: print = 0; go(PRINTS, now); break;
                 case MAKE: edit(new Design(layout), -1, now); break;
@@ -201,8 +228,8 @@ final class Booth {
         sheetAt = now;
         if (what.equals("Shoot")) start(now);
         else if (what.equals("Edit")) edit(Design.load(designs.get(it.index).save()), it.index, now);
-        else if (it.kind == DESIGN) { designs.remove(it.index); designsChanged = true; selected = Math.max(1, selected - 1); thumbs.clear(); }
-        else { deletePicture = pictures.get(it.index); pictures.remove(it.index); selected = Math.max(1, selected - 1); thumbs.clear(); }
+        else if (it.kind == DESIGN) { designs.remove(it.index); designsChanged = true; selected = Math.max(0, selected - 1); thumbs.clear(); }
+        else { deletePicture = pictures.get(it.index); pictures.remove(it.index); selected = Math.max(0, selected - 1); thumbs.clear(); }
     }
 
     /** set when designs were added, changed or removed, for the activity to save */
@@ -299,7 +326,7 @@ final class Booth {
                 boolean hasPlaced = !editing.stickers.isEmpty();
                 if (hasPlaced && row == 0) placing = editing.stickers.get(editing.stickers.size() - 1);
                 else {
-                    Design.Placed p = editing.add(row - (hasPlaced ? 1 : 0));
+                    Design.Placed p = editing.add(Sticker.ORDER[row - (hasPlaced ? 1 : 0)]);
                     if (p != null) {
                         p.x = 0.5f + (editing.stickers.size() % 3 - 1) * 0.12f;
                         p.y = 0.3f;
@@ -316,6 +343,8 @@ final class Booth {
                     else designs.add(editing);
                     designsChanged = true;
                     thumbs.clear();
+                    collection(MINE);
+                    focus = FRAMES_ROW;
                     List<Item> all = items();
                     int at = editingIndex >= 0 ? editingIndex : designs.size() - 1;
                     for (int i = 0; i < all.size(); i++) if (all.get(i).kind == DESIGN && all.get(i).index == at) selected = i;
@@ -382,7 +411,7 @@ final class Booth {
     private boolean home(Canvas c, long now, long dt) {
         ink.fill(c, 0, 0, width, H, CANDY);
         for (int i = 0; i < 9; i++) ink.dot(c, (i * 173) % width, 60 + (i * 97) % 380, 3 + i % 3, 0x22ff5c8a);
-        boolean moving = segments(c, dt);
+        boolean moving = collections(c, dt);
         List<Item> all = items();
         float target = selected;
         scroll = Ink.follow(scroll, target, dt, 80);
@@ -394,36 +423,86 @@ final class Booth {
                 if ((near > 0.5f) != (pass == 1)) continue;
                 float x = middle + away * gap;
                 if (x < -gap || x > width + gap) continue;
-                tile(c, all.get(i), x, 236 - near * 8, 0.74f + 0.26f * near, near);
+                tile(c, all.get(i), x, 212 - near * 6, 0.74f + 0.26f * near, near);
             }
         }
         Item it = focused();
-        ink.text(c, it.name, middle, 418, 24, PLUM, Paint.Align.CENTER, Ink.BOLD);
-        float left = middle - all.size() * 7;
+        ink.text(c, it.name, middle, 368, 22, PLUM, Paint.Align.CENTER, Ink.BOLD);
+        float left = middle - all.size() * 6;
         for (int i = 0; i < all.size(); i++) {
             float k = Math.max(0, 1 - Math.abs(i - scroll));
-            ink.round(c, left + i * 14 - k * 5, H - 30, left + i * 14 + 6 + k * 5, H - 24, 3, Ink.mix(0xffffc2d6, PINK, k));
+            ink.round(c, left + i * 12 - k * 4, 382, left + i * 12 + 5 + k * 4, 387, 3, Ink.mix(0xffffc2d6, PINK, k));
         }
+        moving |= layouts(c, dt);
         moving |= actionSheet(c, now);
         return moving;
     }
 
-    /** Single, Strip, Grid, with the chosen one's pill sliding under it */
-    private boolean segments(Canvas c, long dt) {
-        float w = 104, total = w * Layout.ALL.length, l = (width - total) / 2, t = 22;
-        ink.round(c, l - 5, t - 5, l + total + 5, t + 41, 23, 0xffffffff);
-        layoutX = Ink.follow(layoutX == 0 ? l : layoutX, l + layout * w, dt, 60);
-        ink.round(c, layoutX, t, layoutX + w, t + 36, 18, PINK);
-        for (int i = 0; i < Layout.ALL.length; i++)
-            ink.text(c, Layout.ALL[i].name, l + w * i + w / 2, t + 24, 16, i == layout ? PAPER : MAUVE, Paint.Align.CENTER, Ink.BOLD);
-        return layoutX != l + layout * w;
+    /** the collections along the top, the chosen one's pill sliding under it; ringed when the arrows move it */
+    private boolean collections(Canvas c, long dt) {
+        int n = MINE + 1;
+        float size = width < 760 ? 13 : 15, words = 0;
+        for (int i = 0; i < n; i++) words += ink.width(collectionName(i), size, Ink.BOLD);
+        float pad = Math.min(36, (width - 60 - words) / n), total = words + pad * n, at = (width - total) / 2, t = 18;
+        boolean on = focus == TABS_ROW;
+        ink.round(c, at - 5, t - 5, at + total + 5, t + 37, 21, PAPER);
+        if (on) ink.outline(c, at - 5, t - 5, at + total + 5, t + 37, 21, PINK, 2);
+        float wantX = at, wantW = 0, x = at;
+        for (int i = 0; i < n; i++) {
+            float w = ink.width(collectionName(i), size, Ink.BOLD) + pad;
+            if (i == collection) { wantX = x; wantW = w; }
+            x += w;
+        }
+        shelfX = Ink.follow(shelfX == 0 ? wantX : shelfX, wantX, dt, 60);
+        shelfW = Ink.follow(shelfW == 0 ? wantW : shelfW, wantW, dt, 60);
+        ink.round(c, shelfX, t, shelfX + shelfW, t + 32, 16, on ? PINK : 0xffffd0de);
+        x = at;
+        for (int i = 0; i < n; i++) {
+            float w = ink.width(collectionName(i), size, Ink.BOLD) + pad;
+            int colour = i == collection ? (on ? PAPER : PINK) : MAUVE;
+            ink.text(c, collectionName(i), x + w / 2, t + 21, size, colour, Paint.Align.CENTER, Ink.BOLD);
+            x += w;
+        }
+        return shelfX != wantX || shelfW != wantW;
+    }
+
+    /** the layouts along the bottom as little diagrams; the chosen one wider, with its name */
+    private boolean layouts(Canvas c, long dt) {
+        int n = Layout.ALL.length;
+        float chip = 46, wide = 112, gap = 6, total = chip * (n - 1) + wide + gap * (n - 1);
+        float at = (width - total) / 2, t = 404, h = 46;
+        boolean on = focus == LAYOUTS_ROW;
+        float x = at, wantX = at;
+        for (int i = 0; i < n; i++) {
+            if (i == layout) wantX = x;
+            x += (i == layout ? wide : chip) + gap;
+        }
+        layoutX = Ink.follow(layoutX == 0 ? wantX : layoutX, wantX, dt, 60);
+        x = at;
+        for (int i = 0; i < n; i++) {
+            boolean chosen = i == layout;
+            float w = chosen ? wide : chip;
+            ink.round(c, x, t, x + w, t + h, 14, chosen ? (on ? PINK : 0xffffd0de) : PAPER);
+            if (chosen && on) ink.outline(c, x - 3, t - 3, x + w + 3, t + h + 3, 16, PINK, 2);
+            Layout l = Layout.ALL[i];
+            float s = Math.min(30f / l.w, 32f / l.h), dw = l.w * s, dh = l.h * s;
+            float dx = chosen ? x + 10 : x + (w - dw) / 2, dy = t + (h - dh) / 2;
+            int paper = chosen ? (on ? 0xffff8fae : 0xffffb3c8) : 0xffeee3ea, hole = chosen ? (on ? PAPER : PINK) : MAUVE;
+            ink.fill(c, dx, dy, dx + dw, dy + dh, paper);
+            for (float[] o : l.holes) ink.fill(c, dx + o[0] * s, dy + o[1] * s, dx + o[2] * s, dy + o[3] * s, hole);
+            if (chosen) ink.text(c, l.name, dx + dw + 8, t + 29, 14, on ? PAPER : PINK, Paint.Align.LEFT, Ink.BOLD);
+            x += w + gap;
+        }
+        return layoutX != wantX;
     }
 
     /** one thing on the shelf, centred on (x, y) */
     private void tile(Canvas c, Item it, float x, float y, float scale, float near) {
         Layout l = current();
         float w, h;
-        if (l.h > l.w) { h = 280; w = h * l.aspect(); } else { w = 300; h = w / l.aspect(); }
+        float fit = Math.min(300f / l.w, 250f / l.h);
+        w = l.w * fit;
+        h = l.h * fit;
         c.save();
         c.translate(x, y);
         c.scale(scale, scale);
@@ -568,7 +647,7 @@ final class Booth {
                 tx += 36;
             } else if (tab == 1) {
                 boolean placedRow = !editing.stickers.isEmpty() && i == 0;
-                int type = placedRow ? editing.stickers.get(editing.stickers.size() - 1).type : i - (editing.stickers.isEmpty() ? 0 : 1);
+                int type = placedRow ? editing.stickers.get(editing.stickers.size() - 1).type : Sticker.ORDER[i - (editing.stickers.isEmpty() ? 0 : 1)];
                 c.save();
                 c.translate(tx + 12, y + 21);
                 c.scale(0.22f, 0.22f);
@@ -589,7 +668,7 @@ final class Booth {
             if (i == 0) return "Move placed (" + editing.stickers.size() + ")";
             i--;
         }
-        return Sticker.NAMES[i];
+        return Sticker.NAMES[Sticker.ORDER[i]];
     }
 
     private String captionRow(int i) { return i == Design.DATE ? date : Design.CAPTIONS[i]; }

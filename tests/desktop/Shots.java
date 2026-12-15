@@ -70,44 +70,86 @@ public class Shots {
         return out;
     }
 
+    private static int order(int sticker) {
+        for (int i = 0; i < Sticker.ORDER.length; i++) if (Sticker.ORDER[i] == sticker) return i;
+        return 0;
+    }
+
+    /** every frame of a collection side by side, named, for the README */
+    private static void catalog(File to, int collection, Layout l) throws Exception {
+        int[] in = Theme.in(collection);
+        int cols = 3, rows = (in.length + cols - 1) / cols;
+        float s = 380f / Math.max(l.w, l.h * 1.4f);
+        int cw = Math.round(l.w * s) + 40, ch = Math.round(l.h * s) + 70;
+        BufferedImage out = new BufferedImage(cw * cols + 40, ch * rows + 90, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = out.createGraphics();
+        Canvas c = new Canvas(g);
+        Ink ink = new Ink();
+        ink.fill(c, 0, 0, out.getWidth(), out.getHeight(), Booth.CANDY);
+        ink.text(c, Theme.COLLECTIONS[collection], 40, 58, 34, Booth.PLUM, android.graphics.Paint.Align.LEFT, Ink.BOLD);
+        for (int i = 0; i < in.length; i++) {
+            float x = 40 + (i % cols) * cw, y = 90 + (i / cols) * ch;
+            ink.round(c, x + 3, y + 6, x + l.w * s + 3, y + l.h * s + 6, 6, 0x263a2340);
+            c.save();
+            c.translate(x, y);
+            c.scale(s, s);
+            new Painter().paint(c, l, Theme.ALL[in[i]], null, null, null, "15 Dec 2026", -1);
+            c.restore();
+            ink.text(c, Theme.ALL[in[i]].name, x + l.w * s / 2, y + l.h * s + 36, 20, Booth.PLUM, android.graphics.Paint.Align.CENTER, Ink.BOLD);
+        }
+        g.dispose();
+        ImageIO.write(out, "png", to);
+    }
+
     public static void all(File dir, File icon) throws Exception {
+        for (int k = 0; k < Theme.COLLECTIONS.length; k++)
+            catalog(new File(dir, "catalog-" + Theme.COLLECTIONS[k].toLowerCase(java.util.Locale.US) + ".png"), k, Layout.ALL[0]);
         dir.mkdirs();
         BufferedImage live = scene();
         final Booth b = new Booth();
         b.width = W;
         b.date = "15 Dec 2026";
         long t = 5000;
-        String[] names = new String[Theme.ALL.length];
-        for (int i = 0; i < names.length; i++) names[i] = Theme.ALL[i].id;
-        for (int i = 0; i < names.length; i++) {
-            b.selected = i + 1;
+        for (Theme th : Theme.ALL) {
+            int[] in = Theme.in(th.collection);
+            b.collection(th.collection);
+            for (int i = 0; i < in.length; i++) if (in[i] == Theme.indexOf(th.id)) b.selected = i;
             settle(b, t);
-            save(b, null, t, new File(dir, "home-" + names[i] + ".png"));
+            save(b, null, t, new File(dir, "home-" + th.id + ".png"));
+            t += 2000;
+        }
+        b.collection(Theme.CUTE);
+        b.selected = 0;
+        String[] shown = {"polaroid", "duo", "strip", "trio", "six"};
+        for (String id : shown) {
+            b.layout = Layout.indexOf(id);
+            settle(b, t);
+            save(b, null, t, new File(dir, "home-" + id + ".png"));
             t += 2000;
         }
         b.down(t);
-        b.selected = 2;
         settle(b, t + 1000);
-        save(b, null, t + 1000, new File(dir, "home-strip.png"));
-        b.down(t + 2000);
-        b.selected = 5;
+        save(b, null, t + 1000, new File(dir, "home-layouts.png"));
+        b.up(t + 2000); b.up(t + 2000);
         settle(b, t + 3000);
-        save(b, null, t + 3000, new File(dir, "home-grid.png"));
-        b.up(t + 4000); b.up(t + 4000);
+        save(b, null, t + 3000, new File(dir, "home-collections.png"));
+        b.down(t + 4000);
+        b.layout = 0;
         t += 6000;
-        b.selected = b.items().size() - 2;
+        b.collection(Booth.MINE);
+        b.selected = 0;
         settle(b, t);
         save(b, null, t, new File(dir, "home-make.png"));
         b.enter(t);
-        b.row = 1; b.enter(t);
-        b.tab = 1; b.row = Sticker.MOCHI; b.enter(t + 100);
+        b.row = Theme.indexOf("mochi"); b.enter(t);
+        b.tab = 1; b.row = order(Sticker.MOCHI); b.enter(t + 100);
         b.step(-1, t); b.step(-1, t); b.up(t); b.up(t); b.up(t); b.up(t); b.up(t); b.up(t);
         b.dial(1, false, t); b.dial(1, true, t);
         b.back(t);
-        b.row = 1 + Sticker.STRAWBERRY; b.enter(t + 200);
+        b.row = 1 + order(Sticker.STRAWBERRY); b.enter(t + 200);
         b.step(1, t); b.step(1, t); b.step(1, t); b.up(t); b.up(t); b.up(t); b.up(t); b.up(t); b.up(t); b.up(t);
         b.back(t);
-        b.row = 1 + Sticker.CUTE; b.enter(t + 300);
+        b.row = 1 + order(Sticker.CUTE); b.enter(t + 300);
         save(b, null, t + 900, new File(dir, "decorate-placing.png"));
         b.back(t + 1000);
         b.tab = 2; b.row = 0; b.enter(t + 1000);
@@ -120,7 +162,8 @@ public class Shots {
         save(b, null, t + 400, new File(dir, "sheet.png"));
         b.back(t + 500);
         t += 2000;
-        b.selected = 2;
+        b.collection(Theme.CUTE);
+        b.selected = 0;
         b.enter(t);
         save(b, live, t + 1300, new File(dir, "countdown.png"));
         b.tick(t + 5000);
@@ -128,9 +171,8 @@ public class Shots {
         b.shot(t + 9000);
         save(b, live, t + 9100, new File(dir, "flash.png"));
         t += 20000;
-        b.down(t);
-        b.down(t);
-        b.selected = 1 + Theme.indexOf("party");
+        b.collection(Theme.CELEBRATE);
+        b.selected = 0;
         b.enter(t);
         for (int i = 0; i < 4; i++) b.shot(t + i * 4000);
         b.developed = composite(b, live);
@@ -147,7 +189,8 @@ public class Shots {
         b.step(1, d + 5000);
         save(b, null, d + 6000, new File(dir, "prints.png"));
         b.back(d + 6500);
-        b.selected = b.items().size() - 1;
+        b.collection(Booth.MINE);
+        b.selected = b.items().size() - 2;
         b.enter(d + 7000);
         b.wifiStatus = "Joining Wi-Fi…";
         save(b, null, d + 7300, new File(dir, "wifi-joining.png"));

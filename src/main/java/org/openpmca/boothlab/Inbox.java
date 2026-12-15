@@ -249,7 +249,8 @@ final class Inbox implements Runnable {
                 + "button{margin-top:16px;width:100%;padding:14px;border:0;border-radius:14px;background:#ff5c8a;color:#fff;font-size:17px;font-weight:700}"
                 + ".note{background:#eafff3;border-radius:12px;padding:12px;margin:16px 0}ul{padding-left:20px;color:#6a5470}"
                 + "</style></head><body><main><h1>BoothLab frames</h1>"
-                + "<p>PNG with see-through holes. 1500\u00d71000 for Single and Grid, 500\u00d71500 for Strip.</p>"
+                + "<p>PNG with see-through holes, the size of a layout: 1500\u00d71000 Single or Grid, 1050\u00d71250 Polaroid, "
+                + "1000\u00d71500 Duo, 500\u00d71500 Strip, 600\u00d71500 Trio, 1500\u00d7900 Six.</p>"
                 + (note == null ? "" : "<div class=note>" + note + "</div>")
                 + "<form method=post action=/upload enctype=multipart/form-data>"
                 + "<input type=file name=frame accept='image/png' multiple><button>Send to camera</button></form>"

@@ -17,6 +17,8 @@ final class Painter {
      * stand-in; highlight marks the hole being shot, -1 for none.
      */
     void paint(Canvas c, Layout l, Theme theme, Design design, Bitmap picture, Bitmap[] photos, String caption, int highlight) {
+        c.save();
+        c.clipRect(0, 0, l.w, l.h);
         paper(c, l, theme, design);
         for (int i = 0; i < l.holes.length; i++) {
             Bitmap photo = photos != null && i < photos.length ? photos[i] : null;
@@ -24,6 +26,7 @@ final class Painter {
             else standIn(c, l.holes[i], i, i == highlight);
         }
         finish(c, l, theme, design, picture, caption);
+        c.restore();
     }
 
     /** the frame's paper and anything under the photos */
@@ -45,7 +48,7 @@ final class Painter {
         if (t == null) return;
         t.front(ink, c, l);
         if (design != null) for (Design.Placed p : design.stickers) sticker(c, l, t, p);
-        t.caption(ink, c, l, caption, t.seated());
+        t.caption(ink, c, l, caption);
     }
 
     /** a starting point for frames made on a computer: paper with see-through holes and the caption band marked */
